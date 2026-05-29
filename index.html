@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoAI — Recherche Véhicule Intelligente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --noir: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --surface3: #22222e;
+    --or: #f5c842;
+    --or2: #e8b820;
+    --blanc: #f0ede8;
+    --gris: #8a8a9a;
+    --lbc: #FF6E14;
+    --as24: #4a90e2;
+    --radius: 14px;
+    --shadow: 0 8px 40px rgba(0,0,0,0.5);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--noir);
+    color: var(--blanc);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── BRUIT DE FOND ── */
+  body::before {
+    content:'';
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.4;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top:0; z-index:100;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(245,200,66,0.12);
+    padding: 0 2rem;
+    height: 64px;
+    display: flex; align-items:center; justify-content:space-between;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem; font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .logo span { color: var(--or); }
+  .nav-badge {
+    background: rgba(245,200,66,0.1);
+    border: 1px solid rgba(245,200,66,0.3);
+    color: var(--or);
+    font-size: 0.7rem; font-weight: 600;
+    padding: 4px 10px; border-radius: 20px;
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index:1;
+    padding: 4rem 2rem 2rem;
+    text-align: center;
+    max-width: 900px; margin: 0 auto;
+  }
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(245,200,66,0.08);
+    border: 1px solid rgba(245,200,66,0.2);
+    color: var(--or); font-size: 0.75rem;
+    padding: 6px 14px; border-radius: 20px;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .hero-tag::before { content:'●'; font-size:0.5rem; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    font-weight: 800; line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin-bottom: 1rem;
+  }
+  h1 em { color: var(--or); font-style: normal; }
+  .hero-sub {
+    color: var(--gris); font-size: 1.05rem;
+    line-height: 1.6; max-width: 550px; margin: 0 auto 2rem;
+  }
+  .platforms-row {
+    display: flex; justify-content:center; gap: 10px; flex-wrap:wrap;
+    margin-bottom: 2.5rem;
+  }
+  .plat-badge {
+    background: var(--surface2);
+    border: 1px solid rgba(255,255,255,0.08);
+    font-size: 0.72rem; font-weight: 600;
+    padding: 5px 12px; border-radius: 6px;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── FORM CONTAINER ── */
+  .form-wrap {
+    position: relative; z-index:1;
+    max-width: 900px; margin: 0 auto 3rem;
+    padding: 0 1.5rem;
+  }
+  .form-card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 20px;
+    padding: 2rem;
+    box-shadow: var(--shadow);
+  }
+  .form-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--gris); margin-bottom: 1.5rem;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .field { display:flex; flex-direction:column; gap:6px; }
+  label { font-size: 0.72rem; font-weight:600; color: var(--gris); letter-spacing:0.08em; text-transform:uppercase; }
+  input, select {
+    background: var(--surface2);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--blanc);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    padding: 10px 14px;
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+    width: 100%;
+  }
+  input:focus, select:focus {
+    border-color: rgba(245,200,66,0.4);
+    background: var(--surface3);
+  }
+  select option { background: var(--surface2); }
+  input::placeholder { color: rgba(138,138,154,0.5); }
+
+  .btn-search {
+    width: 100%;
+    background: var(--or);
+    color: var(--noir);
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem; font-weight: 800;
+    letter-spacing: 0.03em;
+    padding: 16px;
+    border: none; border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+    display: flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .btn-search:hover { background: var(--or2); transform: translateY(-2px); box-shadow: 0 8px 30px rgba(245,200,66,0.3); }
+  .btn-search:active { transform: translateY(0); }
+  .btn-search:disabled { opacity: 0.5; cursor:not-allowed; transform:none; }
+
+  /* ── LOADER ── */
+  .loader {
+    display: none; text-align:center; padding: 3rem;
+    position: relative; z-index:1;
+  }
+  .loader.active { display: block; }
+  .loader-ring {
+    width: 60px; height:60px;
+    border: 3px solid rgba(245,200,66,0.15);
+    border-top-color: var(--or);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 1.5rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-steps { display:flex; flex-direction:column; gap:8px; max-width:320px; margin:0 auto; }
+  .step {
+    display:flex; align-items:center; gap:10px;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 10px 16px; border-radius: 8px;
+    font-size: 0.85rem; color: var(--gris);
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.4s;
+  }
+  .step.done { opacity:1; transform:none; color: var(--blanc); }
+  .step.done::before { content:'✓'; color: var(--or); font-weight:bold; }
+  .step:not(.done)::before { content:'○'; opacity:0.3; }
+
+  /* ── STATS ── */
+  .stats-bar {
+    display: none;
+    max-width: 900px; margin: 0 auto 2rem; padding: 0 1.5rem;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    position: relative; z-index:1;
+  }
+  .stats-bar.active { display: grid; }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px; padding: 1.2rem;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem; font-weight: 800;
+    color: var(--or); line-height:1;
+    margin-bottom: 4px;
+  }
+  .stat-lbl { font-size: 0.7rem; color: var(--gris); letter-spacing:0.06em; text-transform:uppercase; }
+
+  /* ── RÉSULTATS ── */
+  #resultats {
+    max-width: 900px; margin: 0 auto;
+    padding: 0 1.5rem 4rem;
+    position: relative; z-index:1;
+  }
+  .results-header {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 1.5rem; flex-wrap:wrap; gap:1rem;
+  }
+  .results-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem; font-weight: 700;
+  }
+  .filter-btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .filter-btn {
+    background: var(--surface2);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--gris); font-size:0.78rem;
+    padding: 6px 14px; border-radius: 20px;
+    cursor:pointer; transition:all 0.2s;
+  }
+  .filter-btn.active, .filter-btn:hover { border-color: var(--or); color: var(--or); }
+
+  /* ── GRILLE ANNONCES ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.2rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+    animation: fadeUp 0.4s ease both;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:none} }
+  .card:hover { transform:translateY(-4px); border-color:rgba(245,200,66,0.25); box-shadow:0 12px 40px rgba(0,0,0,0.4); }
+  .card:nth-child(1) { animation-delay:0ms }
+  .card:nth-child(2) { animation-delay:60ms }
+  .card:nth-child(3) { animation-delay:120ms }
+  .card:nth-child(n+4) { animation-delay:180ms }
+
+  .card-img {
+    height: 160px; background: var(--surface2);
+    display:flex; align-items:center; justify-content:center;
+    position:relative; overflow:hidden;
+  }
+  .card-img img { width:100%; height:100%; object-fit:cover; }
+  .card-img-placeholder { font-size: 3rem; opacity:0.15; }
+  .card-plat {
+    position:absolute; top:10px; left:10px;
+    font-size:0.65rem; font-weight:700;
+    padding: 3px 8px; border-radius:4px;
+    letter-spacing:0.06em; text-transform:uppercase;
+    background: rgba(0,0,0,0.7);
+  }
+  .best-badge {
+    position:absolute; top:10px; right:10px;
+    background: var(--or); color:var(--noir);
+    font-size:0.62rem; font-weight:800;
+    padding: 3px 8px; border-radius:4px;
+    letter-spacing:0.06em; text-transform:uppercase;
+  }
+
+  .card-body { padding:1rem; }
+  .card-titre {
+    font-family:'Syne',sans-serif;
+    font-size:0.95rem; font-weight:700;
+    margin-bottom:4px; line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .card-vendeur {
+    font-size:0.72rem; color:var(--gris);
+    margin-bottom:0.75rem;
+    display:flex; align-items:center; gap:5px;
+  }
+  .badge-type {
+    padding:2px 7px; border-radius:4px;
+    font-size:0.62rem; font-weight:700;
+    letter-spacing:0.05em; text-transform:uppercase;
+  }
+  .badge-pro { background:rgba(74,144,226,0.15); color:#4a90e2; }
+  .badge-part { background:rgba(100,200,100,0.12); color:#6dc96d; }
+
+  .card-specs {
+    display:flex; gap:6px; flex-wrap:wrap;
+    margin-bottom:0.75rem;
+  }
+  .spec {
+    background:var(--surface2);
+    font-size:0.7rem; padding:3px 8px; border-radius:4px;
+    color:var(--gris);
+  }
+  .card-prix {
+    font-family:'Syne',sans-serif;
+    font-size:1.4rem; font-weight:800;
+    color:var(--or); margin-bottom:0.75rem;
+  }
+  .card-prix span { font-size:0.8rem; font-weight:400; color:var(--gris); }
+
+  .card-ia {
+    background:rgba(245,200,66,0.05);
+    border:1px solid rgba(245,200,66,0.12);
+    border-radius:8px; padding:8px 10px;
+    font-size:0.75rem; color:rgba(240,237,232,0.7);
+    line-height:1.5; margin-bottom:0.75rem;
+    display:none;
+  }
+  .card-ia.visible { display:block; }
+
+  .card-actions { display:flex; gap:8px; }
+  .btn-voir {
+    flex:1; background:var(--or); color:var(--noir);
+    font-family:'Syne',sans-serif; font-weight:700;
+    font-size:0.8rem; padding:9px;
+    border:none; border-radius:8px; cursor:pointer;
+    text-decoration:none; display:flex;
+    align-items:center; justify-content:center; gap:5px;
+    transition:background 0.15s;
+  }
+  .btn-voir:hover { background:var(--or2); }
+  .btn-ia {
+    background:rgba(245,200,66,0.1);
+    border:1px solid rgba(245,200,66,0.2);
+    color:var(--or); font-size:0.75rem;
+    padding:9px 12px; border-radius:8px;
+    cursor:pointer; transition:all 0.15s;
+    white-space:nowrap;
+  }
+  .btn-ia:hover { background:rgba(245,200,66,0.2); }
+
+  /* ── ERREUR / VIDE ── */
+  .msg-box {
+    text-align:center; padding:3rem;
+    background:var(--surface);
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:var(--radius);
+  }
+  .msg-box .icon { font-size:2.5rem; margin-bottom:1rem; }
+  .msg-box h3 { font-family:'Syne',sans-serif; margin-bottom:0.5rem; }
+  .msg-box p { color:var(--gris); font-size:0.9rem; }
+
+  /* ── CONFIG ALERTE ── */
+  .config-alert {
+    background:rgba(245,100,66,0.1);
+    border:1px solid rgba(245,100,66,0.3);
+    color:#ff8066; border-radius:10px;
+    padding:12px 16px; font-size:0.85rem;
+    margin-bottom:1rem; display:none;
+  }
+  .config-alert.visible { display:block; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align:center; padding:2rem;
+    color:var(--gris); font-size:0.8rem;
+    border-top:1px solid rgba(255,255,255,0.05);
+    position:relative; z-index:1;
+  }
+
+  @media(max-width:600px) {
+    h1 { font-size:2rem; }
+    .form-grid { grid-template-columns:1fr 1fr; }
+    .stats-bar { grid-template-columns:1fr 1fr; }
+    .cards-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Auto<span>AI</span></div>
+  <div class="nav-badge">⚡ IA Temps Réel</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-tag">Agrégateur intelligent</div>
+  <h1>Trouve ton véhicule<br><em>sans perdre de temps</em></h1>
+  <p class="hero-sub">AutoAI scanne LeBonCoin et AutoScout24 simultanément et analyse chaque annonce avec l'IA pour te donner les meilleures opportunités.</p>
+  <div class="platforms-row">
+    <span class="plat-badge" style="color:var(--lbc)">● LeBonCoin</span>
+    <span class="plat-badge" style="color:var(--as24)">● AutoScout24</span>
+    <span class="plat-badge" style="color:#aaa">+ Casses & Pros</span>
+  </div>
+</section>
+
+<!-- FORMULAIRE -->
+<div class="form-wrap">
+  <div class="form-card">
+    <div class="config-alert" id="configAlert">
+      ⚠️ Backend non connecté — Lance d'abord le serveur Node.js (<code>cd backend && npm install && npm start</code>)
+    </div>
+    <div class="form-title">🔍 Critères de recherche</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Marque</label>
+        <select id="marque">
+          <option value="">Toutes marques</option>
+          <option>Renault</option><option>Peugeot</option><option>Citroën</option>
+          <option>Volkswagen</option><option>BMW</option><option>Mercedes</option>
+          <option>Audi</option><option>Toyota</option><option>Ford</option>
+          <option>Opel</option><option>Fiat</option><option>Seat</option>
+          <option>Skoda</option><option>Hyundai</option><option>Kia</option>
+          <option>Nissan</option><option>Dacia</option><option>Volvo</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Modèle</label>
+        <input type="text" id="modele" placeholder="ex: Clio, 208…">
+      </div>
+      <div class="field">
+        <label>Carburant</label>
+        <select id="carburant">
+          <option value="">Tous</option>
+          <option>Essence</option><option>Diesel</option>
+          <option>Hybride</option><option>Électrique</option><option>GPL</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Boîte</label>
+        <select id="boite">
+          <option value="">Toutes</option>
+          <option>Manuelle</option><option>Automatique</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Prix min (€)</label>
+        <input type="number" id="prixMin" placeholder="0">
+      </div>
+      <div class="field">
+        <label>Prix max (€)</label>
+        <input type="number" id="prixMax" placeholder="50000">
+      </div>
+      <div class="field">
+        <label>Km max</label>
+        <input type="number" id="kmMax" placeholder="200000">
+      </div>
+      <div class="field">
+        <label>Année min</label>
+        <input type="number" id="anneeMin" placeholder="2015" min="1990" max="2026">
+      </div>
+      <div class="field">
+        <label>Localisation</label>
+        <input type="text" id="localisation" placeholder="ex: Paris, Lyon…">
+      </div>
+    </div>
+    <button class="btn-search" id="btnSearch" onclick="lancer()">
+      <span id="btnIcon">🚗</span>
+      <span id="btnText">Lancer la recherche IA</span>
+    </button>
+  </div>
+</div>
+
+<!-- LOADER -->
+<div class="loader" id="loader">
+  <div class="loader-ring"></div>
+  <p style="color:var(--gris);margin-bottom:1.5rem;font-size:0.9rem;">Scan en cours sur toutes les plateformes…</p>
+  <div class="loader-steps">
+    <div class="step" id="s1">Connexion aux plateformes</div>
+    <div class="step" id="s2">Scan LeBonCoin</div>
+    <div class="step" id="s3">Scan AutoScout24</div>
+    <div class="step" id="s4">Déduplication des annonces</div>
+    <div class="step" id="s5">Analyse IA des meilleures offres</div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-bar" id="statsBar">
+  <div class="stat-card"><div class="stat-val" id="sTotal">0</div><div class="stat-lbl">Annonces trouvées</div></div>
+  <div class="stat-card"><div class="stat-val" id="sPrix">0€</div><div class="stat-lbl">Prix moyen</div></div>
+  <div class="stat-card"><div class="stat-val" id="sPlat">0</div><div class="stat-lbl">Plateformes</div></div>
+  <div class="stat-card"><div class="stat-val" id="sPart">0</div><div class="stat-lbl">Particuliers</div></div>
+</div>
+
+<!-- RÉSULTATS -->
+<div id="resultats"></div>
+
+<footer>AutoAI © 2026 — Données en temps réel via LeBonCoin &amp; AutoScout24</footer>
+
+<script>
+// URL backend Railway
+const API = 'https://web-production-200e3.up.railway.app/api';
+let toutesAnnonces = [];
+let filtreActif = 'tous';
+
+// Vérification backend au démarrage
+async function checkBackend() {
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(2000) });
+    if (!r.ok) throw new Error();
+    document.getElementById('configAlert').classList.remove('visible');
+  } catch {
+    document.getElementById('configAlert').classList.add('visible');
+  }
+}
+checkBackend();
+
+// ── Lancer la recherche ──────────────────────────────────────────────────
+async function lancer() {
+  const params = {
+    marque: document.getElementById('marque').value,
+    modele: document.getElementById('modele').value,
+    carburant: document.getElementById('carburant').value,
+    boite: document.getElementById('boite').value,
+    prixMin: parseInt(document.getElementById('prixMin').value) || 0,
+    prixMax: parseInt(document.getElementById('prixMax').value) || 0,
+    kmMax: parseInt(document.getElementById('kmMax').value) || 0,
+    anneeMin: parseInt(document.getElementById('anneeMin').value) || 0,
+    localisation: document.getElementById('localisation').value,
+  };
+
+  const btn = document.getElementById('btnSearch');
+  btn.disabled = true;
+  document.getElementById('btnText').textContent = 'Recherche en cours…';
+
+  document.getElementById('loader').classList.add('active');
+  document.getElementById('statsBar').classList.remove('active');
+  document.getElementById('resultats').innerHTML = '';
+
+  // Animation des étapes
+  const steps = ['s1','s2','s3','s4','s5'];
+  steps.forEach(s => document.getElementById(s).classList.remove('done'));
+  let si = 0;
+  const stepInterval = setInterval(() => {
+    if (si < steps.length) document.getElementById(steps[si++]).classList.add('done');
+  }, 1200);
+
+  try {
+    const res = await fetch(`${API}/recherche`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+
+    if (!res.ok) throw new Error(`Erreur ${res.status}`);
+    const data = await res.json();
+
+    clearInterval(stepInterval);
+    steps.forEach(s => document.getElementById(s).classList.add('done'));
+    await sleep(400);
+
+    toutesAnnonces = data.annonces || [];
+    afficherStats(data.stats);
+    afficherResultats(toutesAnnonces);
+
+  } catch (err) {
+    clearInterval(stepInterval);
+    document.getElementById('resultats').innerHTML = `
+      <div class="msg-box">
+        <div class="icon">⚠️</div>
+        <h3>Backend non accessible</h3>
+        <p>Lance d'abord le serveur : <br><code style="color:var(--or)">cd backend && npm install && npm start</code></p>
+        <p style="margin-top:1rem;font-size:0.8rem;color:var(--gris)">Erreur : ${err.message}</p>
+      </div>`;
+  } finally {
+    document.getElementById('loader').classList.remove('active');
+    btn.disabled = false;
+    document.getElementById('btnText').textContent = 'Lancer la recherche IA';
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Afficher les stats ───────────────────────────────────────────────────
+function afficherStats(stats) {
+  if (!stats) return;
+  document.getElementById('statsBar').classList.add('active');
+  document.getElementById('sTotal').textContent = stats.total;
+  document.getElementById('sPrix').textContent = stats.prixMoyen ? stats.prixMoyen.toLocaleString()+'€' : '—';
+  document.getElementById('sPlat').textContent = stats.plateformes;
+  document.getElementById('sPart').textContent = stats.particuliers;
+}
+
+// ── Afficher les résultats ───────────────────────────────────────────────
+function afficherResultats(annonces) {
+  const div = document.getElementById('resultats');
+  if (!annonces.length) {
+    div.innerHTML = `<div class="msg-box"><div class="icon">🔍</div><h3>Aucune annonce trouvée</h3><p>Essaie d'élargir tes critères de recherche.</p></div>`;
+    return;
+  }
+
+  const filtrées = filtreActif === 'tous' ? annonces
+    : annonces.filter(a => a.typeVendeur.toLowerCase().includes(filtreActif));
+
+  div.innerHTML = `
+    <div class="results-header">
+      <div class="results-title">${filtrées.length} annonce${filtrées.length>1?'s':''} trouvée${filtrées.length>1?'s':''}</div>
+      <div class="filter-btns">
+        <button class="filter-btn ${filtreActif==='tous'?'active':''}" onclick="setFiltre('tous')">Tous</button>
+        <button class="filter-btn ${filtreActif==='particulier'?'active':''}" onclick="setFiltre('particulier')">Particuliers</button>
+        <button class="filter-btn ${filtreActif==='professionnel'?'active':''}" onclick="setFiltre('professionnel')">Pros</button>
+      </div>
+    </div>
+    <div class="cards-grid">
+      ${filtrées.map((a, i) => carteHTML(a, i === 0)).join('')}
+    </div>`;
+}
+
+function setFiltre(f) {
+  filtreActif = f;
+  afficherResultats(toutesAnnonces);
+}
+
+// ── Générer une carte ────────────────────────────────────────────────────
+function carteHTML(a, isBest) {
+  const id = a.id.replace(/[^a-z0-9]/gi,'_');
+  const photo = a.photo
+    ? `<img src="${a.photo}" alt="${a.titre}" loading="lazy" onerror="this.style.display='none'">`
+    : `<div class="card-img-placeholder">🚗</div>`;
+
+  const specs = [a.annee, a.km ? a.km.toLocaleString()+' km' : null, a.carburant, a.boite]
+    .filter(Boolean).map(s => `<span class="spec">${s}</span>`).join('');
+
+  const ia = a.analyseIA
+    ? `<div class="card-ia visible" id="ia_${id}">🤖 ${a.analyseIA}</div>`
+    : `<div class="card-ia" id="ia_${id}"></div>`;
+
+  return `
+  <div class="card" onclick="void(0)">
+    <div class="card-img">
+      ${photo}
+      <span class="card-plat" style="color:${a.badge}">${a.plateforme}</span>
+      ${isBest ? '<span class="best-badge">⭐ Meilleure offre</span>' : ''}
+    </div>
+    <div class="card-body">
+      <div class="card-titre">${a.titre || 'Véhicule'}</div>
+      <div class="card-vendeur">
+        <span class="badge-type ${a.typeVendeur==='Professionnel'?'badge-pro':'badge-part'}">${a.typeVendeur}</span>
+        ${a.vendeur}${a.ville ? ' · '+a.ville : ''}
+      </div>
+      <div class="card-specs">${specs}</div>
+      <div class="card-prix">${a.prix ? a.prix.toLocaleString()+'€' : 'Prix NC'} <span>TTC</span></div>
+      ${ia}
+      <div class="card-actions">
+        <a class="btn-voir" href="${a.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">
+          🔗 Voir l'annonce
+        </a>
+        ${!a.analyseIA ? `<button class="btn-ia" onclick="demanderIA('${id}',event)" data-id="${a.id}">🤖 Analyser</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Analyse IA à la demande ──────────────────────────────────────────────
+async function demanderIA(elId, event) {
+  event.stopPropagation();
+  const btn = event.currentTarget;
+  const annonce = toutesAnnonces.find(a => a.id === btn.dataset.id);
+  if (!annonce) return;
+
+  btn.textContent = '⏳';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(`${API}/analyser`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(annonce),
+    });
+    const data = await res.json();
+    const iaDiv = document.getElementById(`ia_${elId}`);
+    if (iaDiv && data.analyse) {
+      iaDiv.textContent = '🤖 ' + data.analyse;
+      iaDiv.classList.add('visible');
+      btn.remove();
+    }
+  } catch {
+    btn.textContent = '❌';
+  }
+}
+
+// Recherche au clavier (Entrée)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') lancer();
+});
+</script>
+</body>
+</html>
